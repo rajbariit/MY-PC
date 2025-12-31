@@ -1,0 +1,56 @@
+name: MACPC
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mac-remote:
+    runs-on: macos-latest
+    timeout-minutes: 360
+
+    steps:
+    - name: Create User (FDRDP)
+      run: |
+        # ===============================
+        # USERNAME CHANGED TO: FDRDP
+        # PASSWORD FIXED TO: 1
+        # ===============================
+
+        sudo sysadminctl -addUser FDRDP -password "1" -admin
+        sudo dscl . -append /Groups/admin GroupMembership FDRDP
+
+    - name: Enable Screen Sharing (VNC)
+      run: |
+        # Enable VNC / Screen Sharing
+        sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist
+
+        # Allow VNC access
+        sudo defaults write /Library/Preferences/com.apple.VNCSettings Enabled -bool true
+
+    - name: Install Tailscale
+      run: |
+        brew install tailscale
+
+    - name: Start Tailscale
+      run: |
+        sudo tailscaled &
+        sleep 10
+        sudo tailscale up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=mac-gh-${{ github.run_id }}
+
+    - name: Show Connection Info
+      run: |
+        echo "=============================="
+        echo " MAC REMOTE ACCESS (VNC)"
+        echo "=============================="
+        echo "Username : FDRDP"
+        echo "Password : 1"
+        echo "IP       : $(tailscale ip -4)"
+        echo "Protocol : VNC"
+        echo "=============================="
+
+    - name: Keep Alive
+      run: |
+        while true; do
+          echo "[$(date)] macOS VNC is running..."
+          sleep 300
+        done
